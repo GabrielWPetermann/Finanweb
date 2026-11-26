@@ -70,12 +70,28 @@ function statusDe(dados: unknown): string {
 
 export interface ConferenciaRecebimento {
   referencia: string;
+  // Id mandado no ConsultarStatusPedido (o Vendas usa so o numero: V-514 -> 514).
+  consultadoComo: string;
   cliente: string;
   valor: number;
   statusFinanceiro: string;
   statusVendas: string;
+  encontrado: boolean;
+  // Falha do servico (chave, rede, 5xx), nao "pedido nao encontrado".
   erro?: string;
 }
+
+/**
+ * Id do pedido no Vendas a partir da referencia gravada aqui. Os pedidos
+ * deles sao numericos; os envios chegam como "V-514" (pedido 514) ou "508".
+ * "FAT-818" e numero de faturamento, nao de pedido: vai como esta.
+ */
+export function idPedidoVendas(referencia: string): string {
+  const m = /^(?:V|PED|PEDIDO)-?(\d+)$/i.exec(referencia.trim());
+  return m ? m[1] : referencia.trim();
+}
+
+const NAO_ENCONTRADO = /n[ãa]o encontrad|not found/i;
 
 /** Recebimentos pendentes vindos do Vendas, conferidos um a um no SOAP deles. */
 export async function conferirRecebimentosNoVendas(limite = 10): Promise<{ linhas: ConferenciaRecebimento[]; ultima?: ChamadaSoap }> {
@@ -89,18 +105,22 @@ export async function conferirRecebimentosNoVendas(limite = 10): Promise<{ linha
   const linhas: ConferenciaRecebimento[] = [];
   let ultima: ChamadaSoap | undefined;
   for (const p of pendentes) {
-    const r = await vendasConsultar("ConsultarStatusPedido", p.referencia!);
+    const consultadoComo = idPedidoVendas(p.referencia!);
+    const r = await vendasConsultar("ConsultarStatusPedido", consultadoComo);
     ultima = r.chamada;
+    const naoEncontrado = !r.chamada.ok && NAO_ENCONTRADO.test(`${r.chamada.erro} ${r.mensagem}`);
     linhas.push({
       referencia: p.referencia!,
+      consultadoComo,
       cliente: p.cliente.nome,
       valor: Number(p.valorTotal),
       statusFinanceiro: p.status,
-      statusVendas: r.chamada.ok ? statusDe(r.dados) || r.codigo || r.mensagem : "",
-      erro: r.chamada.ok ? undefined : r.chamada.erro,
+      statusVendas: r.chamada.ok ? statusDe(r.dados) || r.codigo || r.mensagem : naoEncontrado ? "não encontrado" : "",
+      encontrado: r.chamada.ok,
+      erro: r.chamada.ok || naoEncontrado ? undefined : r.chamada.erro,
     });
     // Chave ou servico fora: nao adianta insistir nos outros.
-    if (!r.chamada.ok && (r.chamada.status === 401 || r.chamada.status === null)) break;
+    if (!r.chamada.ok && !naoEncontrado && (r.chamada.status === 401 || r.chamada.status === null || r.chamada.status >= 500)) break;
   }
   return { linhas, ultima };
 }

@@ -7,6 +7,7 @@ import {
   comprasEnviarRespostaPendencias,
   conferirFolhaNoRh,
   conferirRecebimentosNoVendas,
+  idPedidoVendas,
   rhConsultarStatus,
   rhListarColaboradores,
   vendasConsultar,
@@ -69,7 +70,7 @@ export async function webServiceAction(_anterior: ResultadoWs | null, formData: 
       case "vendas-status": {
         const op = acao === "vendas-saude" ? "ConsultarSaude" : acao === "vendas-pedido" ? "ConsultarPedido" : "ConsultarStatusPedido";
         if (op !== "ConsultarSaude" && !campo) return { ok: false, resumo: "Informe o id do pedido." };
-        const r = await vendasConsultar(op, campo);
+        const r = await vendasConsultar(op, op === "ConsultarSaude" ? undefined : idPedidoVendas(campo));
         if (!r.chamada.ok) return falhou(r.chamada);
         const dados = typeof r.dados === "string" ? r.dados : JSON.stringify(r.dados, null, 2);
         return { ok: true, resumo: `${r.codigo} · ${r.mensagem}${dados && dados !== "null" ? `\n${dados}` : ""}`, chamada: tela(r.chamada) };
@@ -78,13 +79,17 @@ export async function webServiceAction(_anterior: ResultadoWs | null, formData: 
         const { linhas, ultima } = await conferirRecebimentosNoVendas();
         if (linhas.length === 0) return { ok: true, resumo: "Nenhum recebimento pendente vindo do Vendas.", chamada: tela(ultima) };
         const erro = linhas.find((l) => l.erro)?.erro;
+        const achados = linhas.filter((l) => l.encontrado).length;
+        const sumidos = linhas.filter((l) => !l.encontrado && !l.erro).length;
         return {
           ok: !erro,
-          resumo: erro ? `Parou no primeiro erro: ${erro}` : `${linhas.length} pedido(s) pendente(s) conferido(s) no Vendas, um ConsultarStatusPedido cada.`,
+          resumo: erro
+            ? `O serviço do Vendas falhou e a conferência parou: ${erro}`
+            : `${linhas.length} recebimento(s) pendente(s) conferido(s), um ConsultarStatusPedido cada: ${achados} encontrado(s) no Vendas, ${sumidos} não encontrado(s).`,
           chamada: tela(ultima),
           tabela: {
-            colunas: ["Pedido", "Cliente", "Valor", "No Financeiro", "No Vendas"],
-            linhas: linhas.map((l) => [l.referencia, l.cliente, reais(l.valor), l.statusFinanceiro, l.erro ? "erro" : l.statusVendas]),
+            colunas: ["Referência", "Consultado como", "Cliente", "Valor", "No Financeiro", "No Vendas"],
+            linhas: linhas.map((l) => [l.referencia, l.consultadoComo, l.cliente, reais(l.valor), l.statusFinanceiro, l.erro ? "erro" : l.statusVendas]),
             alertas: linhas.map((l) => /CANCEL/i.test(l.statusVendas)),
           },
         };
