@@ -32,7 +32,8 @@ export function variavelDaChave(setor: string): string {
 }
 
 async function chamar(pedido: PedidoEntrega): Promise<ResultadoEnvio> {
-  const chave = process.env[variavelDaChave(pedido.setor)];
+  // O simulador SOAP do proprio Finanweb (rh-simulador, vendas-simulador) nao pede chave.
+  const chave = process.env[variavelDaChave(pedido.setor)] ?? (pedido.setor.endsWith("-simulador") ? "simulador" : undefined);
   if (!chave) return { ok: false, status: null, resposta: `sem ${variavelDaChave(pedido.setor)}` };
   try {
     const resposta = await fetch(pedido.url, {

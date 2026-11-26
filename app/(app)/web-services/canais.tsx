@@ -43,6 +43,7 @@ export function Canais({ canais }: { canais: OpcaoCanal[] | null }) {
                     <input type="hidden" name="setor" value={c.setor} />
                     <input type="hidden" name="canal" value={c.canal === "SOAP" ? "REST" : "SOAP"} />
                     <button type="submit">{c.canal === "SOAP" ? "Mudar para REST" : "Mudar para SOAP"}</button>
+                    <small className="subtitulo"> {c.motivo}</small>
                   </form>
                 ) : (
                   <small className="subtitulo">Só REST. {c.motivo}</small>

@@ -19,7 +19,13 @@ import { registrar, variavelDaChave } from "@/lib/integracao/historico";
 import { gerarIdMensagem, NS_SOAP } from "@/lib/integracao/soap";
 import { escaparXml } from "@/lib/xml/escape";
 
-export type SetorSoap = "vendas" | "rh" | "compras";
+export type SetorSoap = "vendas" | "rh" | "compras" | "rh-simulador" | "vendas-simulador";
+
+// Onde o proprio Finanweb esta no ar: o simulador SOAP de RH e Vendas
+// (lib/integracao/simulador-soap.ts) roda nele.
+const BASE_PROPRIA =
+  process.env.SIMULADOR_SOAP_BASE ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
 
 interface ServicoExterno {
   nome: string;
@@ -32,6 +38,23 @@ interface ServicoExterno {
   // Cabecalhos HTTP com a chave. Vendas e RH nao documentaram qual usam no
   // SOAP: vai nos dois formatos que as APIs REST deles aceitam.
   autenticacao: (chave: string) => Record<string, string>;
+  // Simulador do proprio Finanweb: nao pede chave.
+  semChave?: boolean;
+}
+
+function simulador(setor: "rh" | "vendas", operacaoNome: string): ServicoExterno {
+  const ns = `urn:finanweb:simulador:${setor}:1.0`;
+  return {
+    nome: setor === "rh" ? "SimuladorRH" : "SimuladorVendas",
+    wsdl: `${BASE_PROPRIA}/api/simulador/${setor}/soap?wsdl`,
+    url: `${BASE_PROPRIA}/api/simulador/${setor}/soap`,
+    ns,
+    prefixo: "sim",
+    soapAction: (op) => `${ns}#${op || operacaoNome}`,
+    cabecalho: (id) => `<sim:controle><sim:idMensagem>${escaparXml(id)}</sim:idMensagem></sim:controle>`,
+    autenticacao: () => ({}),
+    semChave: true,
+  };
 }
 
 const nos = (chave: string) => ({ Authorization: `Bearer ${chave}`, "X-API-Key": chave });
@@ -68,6 +91,8 @@ export const SERVICOS_SOAP: Record<SetorSoap, ServicoExterno> = {
     cabecalho: (id) => `<cs:controle><cs:idMensagem>${escaparXml(id)}</cs:idMensagem></cs:controle>`,
     autenticacao: (chave) => ({ Authorization: `Bearer ${chave}` }),
   },
+  "rh-simulador": simulador("rh", "ReceberAvisoPagamento"),
+  "vendas-simulador": simulador("vendas", "ReceberAvisoRecebimento"),
 };
 
 const TEMPO_MAXIMO_MS = 15_000;
@@ -158,7 +183,7 @@ export async function chamarSoap(
   const chave = chaveDoSetor(setor);
   const inicio = Date.now();
 
-  if (!chave.valor) {
+  if (!chave.valor && !s.semChave) {
     return { ...base, status: null, resposta: "", ms: 0, ok: false, erro: `sem ${chave.nome} no ambiente` };
   }
 
@@ -171,7 +196,7 @@ export async function chamarSoap(
         "Content-Type": "text/xml; charset=utf-8",
         SOAPAction: `"${soapAction}"`,
         Accept: "text/xml",
-        ...s.autenticacao(chave.valor),
+        ...s.autenticacao(chave.valor ?? ""),
       },
       body: envelope,
       signal: AbortSignal.timeout(TEMPO_MAXIMO_MS),
