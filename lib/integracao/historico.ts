@@ -56,7 +56,8 @@ async function chamar(pedido: PedidoEntrega): Promise<ResultadoEnvio> {
   }
 }
 
-async function registrar(pedido: PedidoEntrega, resultado: ResultadoEnvio): Promise<void> {
+/** Grava uma chamada feita fora daqui (o cliente SOAP) no mesmo historico. */
+export async function registrar(pedido: PedidoEntrega, resultado: ResultadoEnvio): Promise<void> {
   try {
     const dados = {
       setor: pedido.setor,

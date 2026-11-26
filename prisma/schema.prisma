@@ -260,3 +260,11 @@ model EntregaIntegracao {
   @@index([ok, atualizadoEm])
   @@index([criadoEm])
 }
+
+// Canal da entrega automatica de cada setor (avisos ao baixar um lancamento):
+// REST (padrao) ou SOAP, trocado na tela Web services. Sem linha = REST.
+model CanalEntrega {
+  setor        String   @id
+  canal        String
+  atualizadoEm DateTime @updatedAt
+}

@@ -764,3 +764,36 @@ tr.linha-marcada td {
 .texto-negativo {
   color: var(--cor-negativo);
 }
+
+/* Web services dos setores: um cartao por setor, largura toda. */
+.card.ws-cartao {
+  max-width: none;
+  margin-bottom: 16px;
+}
+
+.ws-operacoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: flex-end;
+}
+
+.ws-operacoes form {
+  margin: 0;
+}
+
+.ws-resultado table {
+  margin-top: 4px;
+}
+
+.ws-xml {
+  max-height: 320px;
+  overflow: auto;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.ws-canal {
+  margin: 0;
+}

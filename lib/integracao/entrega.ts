@@ -15,6 +15,9 @@
 
 import { xmlParaDocumento } from "@/lib/integracao/documento";
 import { enviarComHistorico, reenviarPendentes, variavelDaChave } from "@/lib/integracao/historico";
+import { ENVIOS_SOAP, lerCanal } from "@/lib/integracao/canal";
+import { semDeclaracao } from "@/lib/integracao/soap";
+import { chamarSoap, SERVICOS_SOAP, type SetorSoap } from "@/lib/integracao/soap-cliente";
 import { buscarServicos, type Servico } from "@/lib/registro";
 
 export { variavelDaChave };
@@ -72,6 +75,24 @@ async function acharDestino(setor: string, servico: string): Promise<Destino | n
  */
 export async function entregarAoSetor(setor: string, servico: string, xml: string): Promise<ResultadoEntrega> {
   try {
+    // Canal SOAP escolhido na tela Web services (so onde o WSDL recebe isso).
+    const envioSoap = ENVIOS_SOAP[setor]?.[servico];
+    if (envioSoap && (await lerCanal(setor)) === "SOAP") {
+      const id = /<\w+[^>]*\sid="([^"]+)"/.exec(xml)?.[1] ?? `${Date.now()}`;
+      const p = SERVICOS_SOAP[setor as SetorSoap].prefixo;
+      const corpo = `    <${p}:${envioSoap.involucro}>
+${semDeclaracao(xml)}
+    </${p}:${envioSoap.involucro}>`;
+      const chamada = await chamarSoap(setor as SetorSoap, envioSoap.operacao, corpo, {
+        chave: `${setor}:${id}`,
+        descricao: `${servico} ${id} (SOAP ${envioSoap.operacao})`,
+      });
+      await reenviarPendentes(3);
+      return chamada.ok
+        ? { entregue: true, endpoint: chamada.url, status: chamada.status! }
+        : { entregue: false, motivo: `SOAP ${envioSoap.operacao}: ${chamada.erro}` };
+    }
+
     const destino = await acharDestino(setor, servico);
     if (!destino) {
       return { entregue: false, motivo: `${setor} não publicou "${servico}" (REST, POST) no registry nem tem endereço conhecido` };
