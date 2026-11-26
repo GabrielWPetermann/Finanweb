@@ -13,7 +13,7 @@
 import { get } from "@vercel/blob";
 import { XMLParser } from "fast-xml-parser";
 import { prisma } from "@/lib/db";
-import { variavelDaChave } from "@/lib/integracao/entrega";
+import { enviarComHistorico, variavelDaChave } from "@/lib/integracao/historico";
 import { guardarRecebido } from "@/lib/socket/caixa-entrada";
 import { validarContraXsd } from "@/lib/xml/validador";
 
@@ -181,23 +181,17 @@ export async function devolverFolhasProcessadas(referencias: (string | null)[], 
       const corpo = montarFolhaProcessada(folha, pagos, usuario);
       if (!corpo) continue;
 
-      const url = `${baseRh()}/api/v1/integracoes/financeiro/folha/processada`;
-      try {
-        const resposta = await fetch(url, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify(corpo),
-          signal: AbortSignal.timeout(TEMPO_MAXIMO_MS),
-        });
-        const texto = (await resposta.text()).slice(0, 300);
-        console.log(
-          resposta.ok
-            ? `folha processada ${referenciaFolha} (${corpo.funcionarios.length} pagos) entregue ao RH (${resposta.status})`
-            : `folha processada ${referenciaFolha} recusada pelo RH: ${resposta.status} ${texto}`
-        );
-      } catch (erro) {
-        console.error(`folha processada ${referenciaFolha}: falha ao chamar o RH: ${String(erro)}`);
-      }
+      // Uma linha por folha no historico: a devolucao mais nova (com mais
+      // pagos) substitui a anterior, e uma que falhou e tentada de novo.
+      await enviarComHistorico({
+        chave: `rh:folha-processada:${referenciaFolha}`,
+        setor: SETOR_RH,
+        descricao: `folha processada ${referenciaFolha} (${corpo.funcionarios.length} pagos)`,
+        url: `${baseRh()}/api/v1/integracoes/financeiro/folha/processada`,
+        contentType: "application/json",
+        cabecalhoChave: "Authorization",
+        corpo: JSON.stringify(corpo),
+      });
     }
   } catch (erro) {
     console.error(erro);

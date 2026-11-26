@@ -756,3 +756,11 @@ tr.linha-marcada td {
   flex-basis: 100%;
   margin: 0;
 }
+
+.texto-positivo {
+  color: var(--cor-positivo);
+}
+
+.texto-negativo {
+  color: var(--cor-negativo);
+}

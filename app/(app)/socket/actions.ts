@@ -12,6 +12,7 @@ import { normalizarDestino } from "@/lib/socket/protocolo";
 import { lerConectados, resolverDestinatarios, type EstadoConectados } from "@/lib/socket/estado";
 import { descartarRecebido, lerRecebido, listarRecebidos } from "@/lib/socket/caixa-entrada";
 import { buscarFolhaDoRh, type ResultadoRh } from "@/lib/integracao/rh";
+import { reenviarPendentes } from "@/lib/integracao/historico";
 
 export interface ResultadoEnvio {
   ok: boolean;
@@ -187,4 +188,12 @@ export async function buscarFolhaRhAction(_estadoAnterior: ResultadoRh | null, f
   const resultado = await buscarFolhaDoRh(String(formData.get("competencia") ?? "").trim());
   if (resultado.ok) revalidatePath("/socket");
   return resultado;
+}
+
+/** Tenta de novo todas as entregas aos setores que falharam. */
+export async function tentarEntregasAction() {
+  const usuario = await getUsuarioAtual();
+  if (!usuario) return;
+  await reenviarPendentes(20, false);
+  revalidatePath("/socket");
 }
