@@ -79,7 +79,8 @@ export function montarWsdl(base: string): string {
                   xmlns:xsd="http://www.w3.org/2001/XMLSchema"${declaracoes}>
   <wsdl:documentation>
     Servico SOAP do Financeiro (Finanweb). Os mesmos contratos do socket e da
-    API REST: ${base}/contratos. Envios ficam aguardando a aprovacao do
+    API REST: ${base}/contratos. Venda e compra sao lancadas na hora
+    (LANCADO, ATUALIZADO ou DUPLICADO); a folha aguarda a aprovacao do
     Financeiro; consultas respondem na hora. Recusas voltam como soap:Fault.
     Toda chamada leva a chave do setor no cabecalho HTTP
     "Authorization: Bearer &lt;chave&gt;" (pedida ao Financeiro), e a origem da

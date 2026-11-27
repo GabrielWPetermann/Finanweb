@@ -170,7 +170,8 @@ export default function DocumentacaoPage() {
         </li>
         <li>
           <strong>Socket, REST ou SOAP</strong>: XML de Entrada ou Saída, venda, compra ou folha de pagamento
-          recebido de outro sistema (pelo servidor da turma ou pela API), importado após aprovação em{" "}
+          recebido de outro sistema (pelo servidor da turma ou pela API). Venda e compra são lançadas na chegada,
+          e quem mandou já recebe LANCADO, ATUALIZADO ou DUPLICADO; a folha é importada após aprovação em{" "}
           <a href="/socket">Socket</a>.
         </li>
       </ul>
@@ -395,7 +396,7 @@ Cliente Exemplo LTDA,00011122233,contato@exemplo.com,11999998888`}</pre>
 #${SOCKET_NOME} /arquivo 1808 entradas.xml\\n   + 1808 bytes
 #${SOCKET_NOME} /arquivo 0 entradas.xml\\n      (fim)`}</pre>
       <p className="subtitulo">Resposta, em privado:</p>
-      <pre>{`(privado) ${SOCKET_NOME}#5: "entradas.xml" recebido (ENTRADA), aguardando aprovação no Finanweb.`}</pre>
+      <pre>{`(privado) ${SOCKET_NOME}#5: "entradas.xml" (ENTRADA): LANCADO. Lançado no Financeiro: 2 lançado(s).`}</pre>
 
       <h2 id="chat">Chat</h2>
       <p>
@@ -481,8 +482,9 @@ Cliente Exemplo LTDA,00011122233,contato@exemplo.com,11999998888`}</pre>
           <code>X-API-Key</code>. Envios desse caminho aparecem em Recebidos como <code>vendas (integracoes)</code>.
         </li>
         <li>
-          Envios por REST e SOAP também vão para <a href="/socket">Socket</a> → Recebidos, com o remetente{" "}
-          <code>vendas (REST)</code> ou <code>vendas (SOAP)</code>, e só viram lançamento depois de aprovados.
+          Vendas e compras por REST e SOAP são lançadas na chegada, no lote do arquivo, como importadas por{" "}
+          <code>integracao-automatica</code>. A folha vai para <a href="/socket">Socket</a> → Recebidos, com o
+          remetente <code>rh (REST)</code> ou <code>rh (SOAP)</code>, e vira lançamento depois de aprovada.
         </li>
         <li>
           Consultas respondem na hora, como pelo socket. Os avisos vão pela API do setor quando ele tem uma (ver

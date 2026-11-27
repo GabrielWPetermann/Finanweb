@@ -84,9 +84,13 @@ const SCHEMAS: Record<string, Schema> = {
   }),
   ConfirmacaoEnvio: obj({
     ok: { type: "boolean", enum: [true] },
-    situacao: texto(undefined, { enum: ["AGUARDANDO_APROVACAO"] }),
+    situacao: texto(undefined, { enum: ["LANCADO", "ATUALIZADO", "DUPLICADO", "SEM_LANCAMENTO", "AGUARDANDO_APROVACAO"] }),
     tipo: texto(undefined, { enum: ["ENTRADA", "SAIDA", "FOLHA"] }),
     mensagem: texto(),
+    qtdLancados: { type: "integer" },
+    qtdAtualizados: { type: "integer" },
+    qtdRepetidos: { type: "integer" },
+    valorLancado: { type: "number" },
   }),
   Erro: obj({ ok: { type: "boolean", enum: [false] }, erro: texto("Motivo, com o campo fora do contrato") }),
   RespostaInadimplencia: obj(
@@ -239,11 +243,13 @@ function envio(resumo: string, schema: string, tag: string) {
       tags: [tag],
       summary: resumo,
       description:
-        "Vai para a caixa de entrada do Financeiro; o lançamento acontece quando ele aprova. A origem do cabeçalho tem que ser o setor da chave.",
+        "Venda e compra são lançadas na hora: 201 LANCADO, ou 200 ATUALIZADO/DUPLICADO/SEM_LANCAMENTO (nada novo). A folha vai para a caixa de entrada: 202 AGUARDANDO_APROVACAO. A origem do cabeçalho tem que ser o setor da chave.",
       security: CHAVE,
       requestBody: { required: true, content: { "application/json": { schema: ref(schema) } } },
       responses: {
-        "202": json(ref("ConfirmacaoEnvio"), "Recebido, aguardando aprovação"),
+        "201": json(ref("ConfirmacaoEnvio"), "Lançado (LANCADO)"),
+        "200": json(ref("ConfirmacaoEnvio"), "Nada novo: ATUALIZADO, DUPLICADO ou SEM_LANCAMENTO"),
+        "202": json(ref("ConfirmacaoEnvio"), "Na caixa de entrada (folha), aguardando aprovação"),
         "400": erro("Corpo não é um objeto JSON"),
         ...RESPOSTAS_ACESSO,
         "422": erro("Fora do contrato (XSD ou regra entre campos)"),
@@ -351,7 +357,7 @@ export function montarOpenApi(base: string): Schema {
           description:
             "Mesmas mensagens dos outros caminhos, no envelope { documento: { raiz, namespace, atributos, dados } } " +
             'usado pela API de Vendas (elemento com atributo vira { "@atributos": {...}, "#texto": "..." }). ' +
-            "A chave pode ir em X-API-Key. Consultas respondem 200 com a resposta em dados.documento; envios, 202.",
+            "A chave pode ir em X-API-Key. Consultas respondem 200 com a resposta em dados.documento; envios lançados, 201; repetidos, 200 (DOCUMENTO_DUPLICADO).",
           security: CHAVE,
           requestBody: {
             required: true,
@@ -373,7 +379,8 @@ export function montarOpenApi(base: string): Schema {
           },
           responses: {
             "200": json(ref("RespostaIntegracao"), "Consulta respondida (CONSULTA_RESPONDIDA)"),
-            "202": json(ref("RespostaIntegracao"), "Envio recebido (DOCUMENTO_RECEBIDO)"),
+            "201": json(ref("RespostaIntegracao"), "Venda ou compra lançada (DOCUMENTO_LANCADO)"),
+            "202": json(ref("RespostaIntegracao"), "Folha recebida, aguardando aprovação (DOCUMENTO_RECEBIDO)"),
             "400": json(ref("RespostaIntegracao"), "FORMATO_INVALIDO ou DOCUMENTO_INVALIDO"),
             "401": json(ref("RespostaIntegracao"), "NAO_AUTENTICADO"),
             "403": json(ref("RespostaIntegracao"), "ORIGEM_NAO_PERMITIDA"),

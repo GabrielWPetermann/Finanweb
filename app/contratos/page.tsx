@@ -96,8 +96,9 @@ export default async function ContratosPage() {
 
       <h2>Como integrar</h2>
       <p>
-        Escolham o caminho que for mais fácil para o sistema de vocês. Envios (venda, compra, folha) entram numa
-        caixa de entrada e só viram lançamento quando alguém do Financeiro aprova. Consultas respondem na hora.
+        Escolham o caminho que for mais fácil para o sistema de vocês. Venda e compra são lançadas na hora, e a resposta já diz se entrou, se atualizou um lançamento em aberto ou
+        se era duplicado. A folha entra numa caixa de entrada e vira lançamento quando o Financeiro aprova. Consultas
+        respondem na hora.
       </p>
 
       <h3>Socket</h3>
@@ -162,8 +163,10 @@ export default async function ContratosPage() {
           <code>{`"desconto": { "valor": "75.00", "percentual": "5.00" }`}</code>), atributos de registro viram
           campos (<code>referencia</code>, <code>status</code>), e listas viram arrays (<code>pedidos</code>,{" "}
           <code>despesas</code>, <code>funcionarios</code>). Valores podem ir como número ou texto. Veja o exemplo
-          JSON de cada envio acima. Resposta <code>202</code> com{" "}
-          <code>{`{ "ok": true, "situacao": "AGUARDANDO_APROVACAO" }`}</code>, ou <code>422</code> com{" "}
+          JSON de cada envio acima. Resposta <code>201</code> com{" "}
+          <code>{`{ "ok": true, "situacao": "LANCADO", "qtdLancados": 2 }`}</code>, <code>200</code> com{" "}
+          <code>{`"situacao": "DUPLICADO"`}</code> (ou <code>ATUALIZADO</code>) quando não há nada novo, <code>202</code>{" "}
+          com <code>AGUARDANDO_APROVACAO</code> para a folha, ou <code>422</code> com{" "}
           <code>{`{ "ok": false, "erro": "..." }`}</code> dizendo o campo fora do contrato.
         </li>
         <li>

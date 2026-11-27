@@ -67,14 +67,17 @@ export async function receberEnvioJson(
   if (!recebido.ok) {
     return json({ ok: false, erro: erroParaJson(recebido.erro) }, recebido.motivo === "FALHA" ? 503 : 422, cabecalhos);
   }
+  // 201 lancado agora, 200 atualizado/repetido (nada novo), 202 na caixa de entrada.
+  const status = recebido.situacao === "LANCADO" ? 201 : recebido.situacao === "AGUARDANDO_APROVACAO" ? 202 : 200;
   return json(
     {
       ok: true,
-      situacao: "AGUARDANDO_APROVACAO",
+      situacao: recebido.situacao,
       tipo: recebido.tipo,
-      mensagem: "Recebido. O lançamento acontece quando o Financeiro aprovar a importação.",
+      mensagem: recebido.mensagem,
+      ...(recebido.resumo ?? {}),
     },
-    202,
+    status,
     cabecalhos
   );
 }

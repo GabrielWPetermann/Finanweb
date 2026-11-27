@@ -277,9 +277,16 @@ async function responder(xml: string, setor: string): Promise<RespostaSoap> {
   return {
     status: 200,
     xml: envelope(`<confirmacaoEnvio xmlns="${NS_SERVICO}">
-  <situacao>AGUARDANDO_APROVACAO</situacao>
+  <situacao>${recebido.situacao}</situacao>
   <tipo>${recebido.tipo}</tipo>
-  <mensagem>Recebido. O lançamento acontece quando o Financeiro aprovar a importação.</mensagem>
+  <mensagem>${escaparXml(recebido.mensagem)}</mensagem>${
+    recebido.resumo
+      ? `
+  <qtdLancados>${recebido.resumo.qtdLancados}</qtdLancados>
+  <qtdAtualizados>${recebido.resumo.qtdAtualizados}</qtdAtualizados>
+  <qtdRepetidos>${recebido.resumo.qtdRepetidos}</qtdRepetidos>`
+      : ""
+  }
 </confirmacaoEnvio>`),
   };
 }

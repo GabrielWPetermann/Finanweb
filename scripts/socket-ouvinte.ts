@@ -158,8 +158,8 @@ function conectar() {
       responder(remetente, `"${nomeArquivo}" recusado: ${recebido.erro}`);
       return;
     }
-    log(`recebido "${nomeArquivo}" (${recebido.tipo}) de ${remetente}, aguardando aprovação`);
-    responder(remetente, `"${nomeArquivo}" recebido (${recebido.tipo}), aguardando aprovação no Finanweb.`);
+    log(`"${nomeArquivo}" (${recebido.tipo}) de ${remetente}: ${recebido.situacao}`);
+    responder(remetente, `"${nomeArquivo}" (${recebido.tipo}): ${recebido.situacao}. ${recebido.mensagem}`);
   }
 
   function finalizarArquivo(chave: string, remetente: string, nomeArquivo: string) {

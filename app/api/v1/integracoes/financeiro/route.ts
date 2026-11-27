@@ -97,8 +97,17 @@ export async function POST(request: Request): Promise<Response> {
       ? falha(503, "FINANCEIRO_INDISPONIVEL", recebido.erro)
       : falha(422, recebido.motivo === "NAO_E_MOVIMENTO" ? "DOCUMENTO_NAO_SUPORTADO" : "DOCUMENTO_FORA_DO_CONTRATO", erroParaJson(recebido.erro));
   }
-  return resposta(202, "DOCUMENTO_RECEBIDO", "Recebido. O lançamento acontece quando o Financeiro aprovar a importação.", {
-    dados: { tipo: recebido.tipo, situacao: "AGUARDANDO_APROVACAO" },
+  // Venda e compra sao lancadas na hora; a folha vai para a caixa de entrada.
+  const CODIGOS = {
+    LANCADO: [201, "DOCUMENTO_LANCADO"],
+    ATUALIZADO: [200, "DOCUMENTO_ATUALIZADO"],
+    DUPLICADO: [200, "DOCUMENTO_DUPLICADO"],
+    SEM_LANCAMENTO: [200, "DOCUMENTO_SEM_LANCAMENTO"],
+    AGUARDANDO_APROVACAO: [202, "DOCUMENTO_RECEBIDO"],
+  } as const;
+  const [status, codigo] = CODIGOS[recebido.situacao];
+  return resposta(status, codigo, recebido.mensagem, {
+    dados: { tipo: recebido.tipo, situacao: recebido.situacao, ...(recebido.resumo ?? {}) },
     cabecalhos,
   });
 }

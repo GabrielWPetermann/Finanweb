@@ -41,6 +41,9 @@ export interface ResultadoImportacao {
   // Cadastro: parceiros atualizados. Envios dos setores: lancamentos em aberto
   // que mudaram de status ou vencimento num reenvio.
   qtdAtualizados?: number;
+  // Envio dos setores sem nada para gravar: tudo ja lancado (DUPLICADO) ou
+  // so cancelamentos de algo que nunca entrou (CANCELADO). Nao e erro do arquivo.
+  semLancamento?: "DUPLICADO" | "CANCELADO";
 }
 
 type Banco = Prisma.TransactionClient;
@@ -494,6 +497,9 @@ async function importarEnvioSetor(
   if (novos.length === 0 && atualizacoes.length === 0) {
     return {
       ok: false,
+      semLancamento: qtdRepetidos === 0 ? "CANCELADO" : "DUPLICADO",
+      qtdRepetidos,
+      qtdIgnorados,
       erro:
         qtdRepetidos === 0
           ? "Nenhum registro para lançar: todos estão CANCELADO."

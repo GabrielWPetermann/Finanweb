@@ -5,8 +5,11 @@
   (entrada-v2, saida-v2, folha-v1 e as consultas) direto no soap:Body.
 
     confirmacaoEnvio         resposta de EnviarVenda, EnviarCompra e
-                             EnviarFolha: o arquivo foi para a caixa de
-                             entrada e espera a aprovacao do Financeiro.
+                             EnviarFolha. Venda e compra sao lancadas na
+                             hora: LANCADO, ATUALIZADO (lancamento em aberto
+                             mudou), DUPLICADO (nada novo) ou SEM_LANCAMENTO
+                             (so cancelamentos), com as quantidades. A folha
+                             vai para a caixa de entrada: AGUARDANDO_APROVACAO.
     consultaAvisosPagamento  pergunta de ConsultarAvisosPagamento: os avisos
                              gerados para a origem depois de <desde>.
     respostaAvisosPagamento  um <aviso> por aviso, com o <avisoPagamento> do
@@ -41,6 +44,10 @@
 
   <xs:simpleType name="situacaoEnvio">
     <xs:restriction base="xs:string">
+      <xs:enumeration value="LANCADO"/>
+      <xs:enumeration value="ATUALIZADO"/>
+      <xs:enumeration value="DUPLICADO"/>
+      <xs:enumeration value="SEM_LANCAMENTO"/>
       <xs:enumeration value="AGUARDANDO_APROVACAO"/>
     </xs:restriction>
   </xs:simpleType>
@@ -51,6 +58,9 @@
         <xs:element name="situacao" type="s:situacaoEnvio"/>
         <xs:element name="tipo" type="s:tipoMovimento"/>
         <xs:element name="mensagem" type="xs:string"/>
+        <xs:element name="qtdLancados" type="xs:nonNegativeInteger" minOccurs="0"/>
+        <xs:element name="qtdAtualizados" type="xs:nonNegativeInteger" minOccurs="0"/>
+        <xs:element name="qtdRepetidos" type="xs:nonNegativeInteger" minOccurs="0"/>
       </xs:sequence>
     </xs:complexType>
   </xs:element>
