@@ -125,3 +125,53 @@ export async function excluirRecebimentoAction(formData: FormData) {
   revalidatePath("/recebimentos");
   revalidatePath("/");
 }
+
+// Avisos em paralelo, poucos de cada vez: um lote de 30 vendas em sequencia,
+// cada uma com a entrega ao Vendas, passaria do tempo da funcao.
+const AVISOS_SIMULTANEOS = 5;
+
+/**
+ * Baixa de uma vez os recebimentos escolhidos num lote: so os que ainda estao
+ * PENDENTE mudam (CONFIRMADO = recebido, CANCELADO). Cada venda vinda de outro
+ * setor gera o aviso de recebimento, como na edicao de um por um.
+ */
+async function baixarRecebimentos(formData: FormData, status: "CONFIRMADO" | "CANCELADO") {
+  const usuario = await getUsuarioAtual();
+  if (!usuario) return;
+
+  const ids = formData.getAll("id").map(String).filter(Boolean);
+  if (ids.length === 0) return;
+
+  // So muda o que continua pendente: outra pessoa pode ter editado no meio.
+  const pendentes = { id: { in: ids }, status: { equals: "PENDENTE", mode: "insensitive" as const } };
+  const pedidos = await prisma.pedidoAgrupado.findMany({
+    where: pendentes,
+    include: { cliente: { select: { nome: true, documento: true } } },
+  });
+  if (pedidos.length === 0) return;
+
+  const { count } = await prisma.pedidoAgrupado.updateMany({
+    where: { ...pendentes, id: { in: pedidos.map((p) => p.id) } },
+    data: { status },
+  });
+  console.log(`${count} recebimento(s) ${status} em lote por ${usuario.username}`);
+
+  for (let i = 0; i < pedidos.length; i += AVISOS_SIMULTANEOS) {
+    await Promise.all(
+      pedidos
+        .slice(i, i + AVISOS_SIMULTANEOS)
+        .map((p) => avisarRecebimento(p.status, { ...p, status }, usuario.username))
+    );
+  }
+
+  revalidatePath("/recebimentos");
+  revalidatePath("/");
+}
+
+export async function confirmarRecebimentosAction(formData: FormData) {
+  await baixarRecebimentos(formData, "CONFIRMADO");
+}
+
+export async function cancelarRecebimentosAction(formData: FormData) {
+  await baixarRecebimentos(formData, "CANCELADO");
+}
